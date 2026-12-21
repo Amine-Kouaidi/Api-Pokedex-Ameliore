@@ -1,0 +1,39 @@
+{{template "entete" "Quiz"}}
+
+<h1>Quel est ce Pokémon ?</h1>
+
+<form class="formulaire-comparer" action="/quiz" method="get">
+    <label>Génération
+        <select name="gen">
+            <option value="">Toutes</option>
+            {{range .Generations}}<option value="{{.}}" {{if eq . $.Generation}}selected{{end}}>Génération {{.}}</option>{{end}}
+        </select>
+    </label>
+    <button type="submit" class="secondaire">Changer</button>
+</form>
+
+<section class="bloc quiz">
+    {{if .Repondu}}
+        <img src="{{.Reponse.Sprites.Regular}}" alt="{{.Reponse.Name.Fr}}">
+        {{if .Juste}}<p class="bravo">Bravo, c'est bien <strong>{{.Reponse.Name.Fr}}</strong> !</p>
+        {{else}}<p class="alerte">Raté, c'était <strong>{{.Reponse.Name.Fr}}</strong>.</p>{{end}}
+        <div class="actions centre">
+            <a class="bouton" href="/quiz{{if .Generation}}?gen={{.Generation}}{{end}}">Question suivante</a>
+            <a class="bouton secondaire" href="/pokemon/{{.Reponse.ID}}">Voir sa fiche</a>
+        </div>
+    {{else}}
+        <img class="silhouette" src="{{.Question.Reponse.Sprites.Regular}}" alt="Silhouette d'un Pokémon mystère" draggable="false">
+        <form action="/quiz" method="post" class="choix-quiz">
+            <input type="hidden" name="reponse" value="{{.Question.Reponse.ID}}">
+            <input type="hidden" name="gen" value="{{.Generation}}">
+            {{range .Question.Choix}}<button type="submit" name="choix" value="{{.ID}}" class="secondaire">{{.Name.Fr}}</button>{{end}}
+        </form>
+    {{end}}
+</section>
+
+<p class="compteur">
+    <strong>{{.Palmares.Gagnes}}</strong> bonne{{if gt .Palmares.Gagnes 1}}s{{end}} réponse{{if gt .Palmares.Gagnes 1}}s{{end}}
+    sur {{add .Palmares.Gagnes .Palmares.Perdus}} · série : {{.Palmares.Serie}} · record : {{.Palmares.Record}}
+</p>
+
+{{template "pied"}}
