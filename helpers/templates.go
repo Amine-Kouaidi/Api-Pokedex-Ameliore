@@ -26,6 +26,16 @@ var fonctions = template.FuncMap{
 		}
 		return pourcent
 	},
+	// couleur de la barre de PV pendant un combat
+	"couleurPV": func(pourcent int) string {
+		switch {
+		case pourcent <= 20:
+			return "niveau-faible"
+		case pourcent <= 50:
+			return "niveau-moyen"
+		}
+		return "niveau-bon"
+	},
 	// couleur d'une barre selon la valeur de la stat
 	"niveau": func(valeur int) string {
 		switch {
