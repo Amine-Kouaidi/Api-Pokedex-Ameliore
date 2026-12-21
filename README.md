@@ -20,8 +20,17 @@ Un site web fait en Go (bibliothèque standard uniquement, aucun package externe
 - Faiblesses et résistances groupées (×4, ×2, ×½, ×¼, ×0).
 - Boutons Précédent / Suivant, Ajouter à l'équipe, Comparer.
 
+**Combats** (`/combat`)
+- Duel 1 contre 1 (adversaire choisi ou au hasard, de force proche) ou combat avec toute son équipe.
+- 3 niveaux de difficulté, 4 attaques par Pokémon, faiblesses, coups critiques, brûlure, poison, paralysie, potions et changement de Pokémon.
+- Palmarès (victoires, défaites, meilleure série) gardé dans un cookie, et bouton Revanche.
+- Animations en JavaScript, mais le combat marche aussi sans JavaScript.
+
+**Quiz** (`/quiz`)
+- Deviner un Pokémon avec sa silhouette, par génération, avec le score.
+
 **Autres pages**
-- `/comparer` : deux Pokémon face à face, stat par stat.
+- `/comparer` : deux Pokémon face à face, stat par stat, et une estimation du gagnant (200 combats simulés).
 - `/equipe` : équipe de 6 Pokémon (gardée dans un cookie) avec stats moyennes et tableau des faiblesses communes.
 - `/classements` : le top 10 de chaque stat, des plus grands et des plus lourds.
 - `/stats` : combien de Pokémon par type, génération, classe et stade.
@@ -42,7 +51,7 @@ Un site web fait en Go (bibliothèque standard uniquement, aucun package externe
 
 Pour arrêter le serveur : `Ctrl + c`.
 
-Au premier lancement, la liste complète est téléchargée (ça peut prendre quelques secondes), puis gardée en mémoire 1 heure et dans le fichier `data/pokemon.json`. Si l'API est en panne, le site continue de marcher grâce à ce fichier.
+Au premier lancement, la liste complète est téléchargée (ça peut prendre quelques secondes), puis gardée en mémoire 1 heure et dans le fichier `data/pokemon.json`. Si l'API est en panne, le site continue de marcher grâce à ce fichier. Quand la liste est trop vieille, le site la donne quand même tout de suite et la met à jour en arrière-plan.
 
 Options (facultatives) :
 - `PORT=9000 go run .` change le port
@@ -60,7 +69,7 @@ go test ./...
 main.go            démarre le serveur
 api/               les appels HTTP vers Tyradex
 models/            les structs (Pokemon, Filtre...) + la classe et le stade
-services/          la logique : cache, recherche, fiche, comparaison, équipe, classements
+services/          la logique : cache, recherche, fiche, comparaison, équipe, classements, combats, quiz
 controllers/       reçoivent les requêtes et choisissent la page
 routes/            la liste des adresses du site
 helpers/           affichage des templates, fonctions de texte
@@ -71,5 +80,7 @@ data/              cache de la liste (créé automatiquement)
 
 ## À savoir
 
+- L'API Tyradex ne donne pas les attaques. Elles sont écrites dans `models/attaques.go` : 2 par type, avec des puissances simplifiées par rapport aux vrais jeux. Un Pokémon a 4 attaques qui dépendent de ses types.
+- Les combats sont gardés en mémoire pendant 2 heures : si on redémarre le serveur, ils sont perdus (le palmarès reste).
 - L'API Tyradex ne donne pas la classe (légendaire, fabuleux…). Elle est calculée avec des listes de numéros écrites dans `models/classes.go` (jusqu'à la génération 9). Pour un nouveau Pokémon, il suffit d'ajouter son numéro dans la bonne liste.
 - Le stade d'évolution est calculé à partir de la chaîne d'évolution donnée par l'API.
