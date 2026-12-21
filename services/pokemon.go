@@ -18,20 +18,36 @@ import (
 // comme ça le site marche encore si l'API est en panne
 var FichierCache = "data/pokemon.json"
 
-const dureeCache = 1 * time.Hour
+const (
+	dureeCache = 1 * time.Hour    // la liste est gardée 1 heure
+	dureePanne = 1 * time.Minute  // API en panne : on réessaie après 1 minute
+	dureeEchec = 10 * time.Second // rien du tout à afficher : on réessaie vite
+)
 
-// Le verrou évite que deux requêtes touchent au cache en même temps
+// "verrou" protège les variables (on le garde très peu de temps).
+// "chargement" évite de demander la liste deux fois en même temps.
 var (
-	verrou   sync.Mutex
+	verrou     sync.Mutex
+	chargement sync.Mutex
+
 	toutes   []models.Pokemon
 	parID    = map[int]models.Pokemon{}
-	chargeLe time.Time
+	expireLe time.Time // après cette heure, la liste est trop vieille
 	fiches   = map[int]models.Pokemon{}
+
+	derniereErreur error
+	erreurLe       time.Time
 )
 
 // Prechauffer charge la liste au démarrage pour que le 1er visiteur n'attende pas
 func Prechauffer() {
-	_, err := GetAll()
+	// le fichier d'abord (c'est immédiat), puis l'API pour avoir du neuf
+	if lireFichier() {
+		log.Println("liste lue depuis", FichierCache)
+	}
+	chargement.Lock()
+	defer chargement.Unlock()
+	_, err := rafraichir()
 	if err != nil {
 		log.Println("préchargement impossible :", err)
 		return
@@ -46,41 +62,82 @@ func ViderCache() {
 	toutes = nil
 	parID = map[int]models.Pokemon{}
 	fiches = map[int]models.Pokemon{}
-	chargeLe = time.Time{}
+	expireLe = time.Time{}
+	derniereErreur = nil
+}
+
+// lireCache donne la liste en mémoire et dit si elle est encore fraîche
+func lireCache() ([]models.Pokemon, bool) {
+	verrou.Lock()
+	defer verrou.Unlock()
+	return toutes, len(toutes) > 0 && time.Now().Before(expireLe)
 }
 
 // GetAll donne la liste de tous les Pokémon (triés par numéro)
 func GetAll() ([]models.Pokemon, error) {
-	verrou.Lock()
-	defer verrou.Unlock()
-
-	// 1. le cache est encore frais : on le garde
-	if len(toutes) > 0 && time.Since(chargeLe) < dureeCache {
-		return toutes, nil
+	liste, fraiche := lireCache()
+	if fraiche {
+		return liste, nil
 	}
 
-	// 2. on demande à l'API
-	liste, err := api.GetAllPokemon()
-	if err == nil && len(liste) > 0 {
-		garderListe(nettoyer(liste))
-		sauverFichier()
-		return toutes, nil
+	// la liste est vieille : on la donne quand même tout de suite,
+	// et on va chercher la nouvelle en arrière-plan
+	if len(liste) > 0 {
+		if chargement.TryLock() {
+			go func() {
+				defer chargement.Unlock()
+				rafraichir()
+			}()
+		}
+		return liste, nil
+	}
+
+	// aucune liste : là, il faut attendre
+	chargement.Lock()
+	defer chargement.Unlock()
+
+	// quelqu'un l'a peut-être chargée pendant qu'on attendait
+	liste, _ = lireCache()
+	if len(liste) > 0 {
+		return liste, nil
+	}
+	verrou.Lock()
+	err, recente := derniereErreur, time.Since(erreurLe) < dureeEchec
+	verrou.Unlock()
+	if err != nil && recente {
+		return nil, err // ça vient de rater, pas la peine d'attendre encore
+	}
+	return rafraichir()
+}
+
+// rafraichir demande la liste à l'API (il faut avoir pris "chargement" avant)
+func rafraichir() ([]models.Pokemon, error) {
+	recue, err := api.GetAllPokemon()
+	if err == nil {
+		recue = nettoyer(recue)
+		if len(recue) > 0 {
+			garderListe(recue, dureeCache)
+			sauverFichier(recue)
+			return recue, nil
+		}
+		err = models.ErrUnavailable // réponse vide
 	}
 	log.Println("API indisponible :", err)
 
-	// 3. l'API ne répond pas : on garde l'ancienne liste
-	if len(toutes) > 0 {
-		return toutes, nil
+	// l'API ne répond pas : on garde l'ancienne liste, sinon le fichier
+	ancienne, _ := lireCache()
+	if len(ancienne) == 0 && lireFichier() {
+		ancienne, _ = lireCache()
 	}
 
-	// 4. sinon on essaie le fichier
-	if lireFichier() {
-		return toutes, nil
+	verrou.Lock()
+	defer verrou.Unlock()
+	if len(ancienne) > 0 {
+		expireLe = time.Now().Add(dureePanne)
+		return ancienne, nil
 	}
-
-	if err == nil {
-		err = models.ErrUnavailable
-	}
+	derniereErreur = err
+	erreurLe = time.Now()
 	return nil, err
 }
 
@@ -98,18 +155,22 @@ func nettoyer(liste []models.Pokemon) []models.Pokemon {
 	return resultat
 }
 
-// garderListe range la liste en mémoire (le verrou est déjà pris)
-func garderListe(liste []models.Pokemon) {
-	toutes = liste
-	parID = map[int]models.Pokemon{}
+// garderListe range la liste en mémoire pour un certain temps
+func garderListe(liste []models.Pokemon, duree time.Duration) {
+	index := map[int]models.Pokemon{}
 	for _, p := range liste {
-		parID[p.ID] = p
+		index[p.ID] = p
 	}
-	chargeLe = time.Now()
+
+	verrou.Lock()
+	defer verrou.Unlock()
+	toutes = liste
+	parID = index
+	expireLe = time.Now().Add(duree)
 }
 
-func sauverFichier() {
-	octets, err := json.Marshal(toutes)
+func sauverFichier(liste []models.Pokemon) {
+	octets, err := json.Marshal(liste)
 	if err != nil {
 		return
 	}
@@ -120,6 +181,8 @@ func sauverFichier() {
 	}
 }
 
+// lireFichier charge le fichier. La liste est peut-être vieille,
+// alors on la garde avec une durée de 0 (elle sera vite remplacée).
 func lireFichier() bool {
 	octets, err := os.ReadFile(FichierCache)
 	if err != nil {
@@ -127,12 +190,25 @@ func lireFichier() bool {
 	}
 	var liste []models.Pokemon
 	err = json.Unmarshal(octets, &liste)
-	if err != nil || len(liste) == 0 {
+	if err != nil {
 		return false
 	}
-	garderListe(nettoyer(liste))
-	log.Println("liste lue depuis", FichierCache)
+	liste = nettoyer(liste)
+	if len(liste) == 0 {
+		return false
+	}
+	garderListe(liste, 0)
 	return true
+}
+
+// GetPokemonRapide regarde d'abord dans la liste déjà chargée.
+// C'est mieux pour l'équipe et les combats : pas 6 appels à l'API.
+func GetPokemonRapide(id int) (models.Pokemon, error) {
+	p, ok := existe(id)
+	if ok {
+		return p, nil
+	}
+	return GetPokemon(id)
 }
 
 // GetPokemon donne un Pokémon avec son numéro
