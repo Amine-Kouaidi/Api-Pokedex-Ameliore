@@ -26,6 +26,19 @@ func New() http.Handler {
 	mux.HandleFunc("POST /equipe/ajouter", controllers.EquipeAjouter)
 	mux.HandleFunc("POST /equipe/retirer", controllers.EquipeRetirer)
 	mux.HandleFunc("POST /equipe/vider", controllers.EquipeVider)
+	mux.HandleFunc("POST /equipe/hasard", controllers.EquipeHasard)
+
+	// les combats
+	mux.HandleFunc("GET /combat", controllers.CombatChoix)
+	mux.HandleFunc("GET /combat/jeu", controllers.CombatJeu)
+	mux.HandleFunc("POST /combat/commencer", controllers.CombatCommencer)
+	mux.HandleFunc("POST /combat/action", controllers.CombatAction)
+	mux.HandleFunc("POST /combat/abandonner", controllers.CombatAbandonner)
+	mux.HandleFunc("POST /combat/revanche", controllers.CombatRevanche)
+
+	// le quiz
+	mux.HandleFunc("GET /quiz", controllers.Quiz)
+	mux.HandleFunc("POST /quiz", controllers.QuizRepondre)
 
 	// l'API en JSON
 	mux.HandleFunc("GET /api/pokemon", controllers.ApiListe)
@@ -45,6 +58,13 @@ func New() http.Handler {
 func journal(suite http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		debut := time.Now()
+		// si une page plante, le serveur continue et on affiche une erreur
+		defer func() {
+			if panique := recover(); panique != nil {
+				log.Println("PANIQUE", r.URL.Path, ":", panique)
+				http.Error(w, "Erreur interne du serveur", http.StatusInternalServerError)
+			}
+		}()
 		suite.ServeHTTP(w, r)
 		log.Println(r.Method, r.URL.RequestURI(), time.Since(debut))
 	})
