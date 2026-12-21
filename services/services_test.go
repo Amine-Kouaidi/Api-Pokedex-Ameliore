@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"pokedex/api"
 	"pokedex/models"
@@ -218,5 +219,56 @@ func TestClassementsNeChangentPasLeCache(t *testing.T) {
 	liste, _ := GetAll()
 	if liste[0].ID != 25 {
 		t.Error("le cache doit rester trié par numéro")
+	}
+}
+
+// une vieille liste doit être donnée tout de suite, même si l'API est lente
+func TestVieilleListeSansAttendre(t *testing.T) {
+	lancerFauxServeur(t)
+	if _, err := GetAll(); err != nil {
+		t.Fatal(err)
+	}
+
+	fini := make(chan bool)
+	lente := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-fini
+		w.WriteHeader(500)
+	}))
+	api.BaseURL = lente.URL
+	verrou.Lock()
+	expireLe = time.Time{}
+	verrou.Unlock()
+
+	debut := time.Now()
+	liste, err := GetAll()
+	if err != nil || len(liste) != 4 || time.Since(debut) > time.Second {
+		t.Errorf("la vieille liste devait arriver vite : %v, %d éléments", err, len(liste))
+	}
+
+	// on attend la fin du chargement en arrière-plan avant de quitter
+	close(fini)
+	chargement.Lock()
+	chargement.Unlock()
+	lente.Close()
+}
+
+func TestQuiz(t *testing.T) {
+	lancerFauxServeur(t)
+	q, err := NouvelleQuestion(0)
+	if err != nil || len(q.Choix) != 4 {
+		t.Fatalf("il faut 4 choix : %v", err)
+	}
+	bonne := false
+	for _, p := range q.Choix {
+		if p.ID == q.Reponse.ID {
+			bonne = true
+		}
+	}
+	if !bonne {
+		t.Error("la bonne réponse doit être dans les choix")
+	}
+	liste, _ := GetAll()
+	if liste[0].ID != 25 || len(liste) != 4 {
+		t.Error("le quiz ne doit pas abîmer le cache")
 	}
 }
