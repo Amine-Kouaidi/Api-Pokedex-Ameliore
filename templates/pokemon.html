@@ -44,6 +44,7 @@
                     <button type="submit">+ Ajouter à mon équipe</button>
                 </form>
             {{end}}
+            <a class="bouton secondaire" href="/combat?moi={{.Pokemon.ID}}">Combattre</a>
             <a class="bouton secondaire" href="/comparer?a={{.Pokemon.ID}}">Comparer</a>
         </div>
     </div>
@@ -133,6 +134,22 @@
         {{end}}
     </div>
     {{end}}
+</section>
+
+<section class="bloc">
+    <h2>Attaques en combat</h2>
+    <table class="tableau">
+        <thead><tr><th>Attaque</th><th>Type</th><th>Puissance</th><th>Précision</th></tr></thead>
+        <tbody>
+        {{range .Pokemon.Attaques}}
+        <tr>
+            <td>{{.Nom}}</td>
+            <td><span class="type type-{{slug .Type}}">{{.Type}}</span></td>
+            <td>{{.Puissance}}</td><td>{{.Precision}} %</td>
+        </tr>
+        {{end}}
+        </tbody>
+    </table>
 </section>
 
 <section class="bloc">
