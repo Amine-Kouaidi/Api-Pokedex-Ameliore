@@ -1,3 +1,3 @@
-module api-pokedex-ameliore
+module pokedex
 
 go 1.27.1
