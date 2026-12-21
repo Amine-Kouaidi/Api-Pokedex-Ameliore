@@ -1,0 +1,75 @@
+{{template "entete" "Combat"}}
+
+<h1>Combat</h1>
+<p class="sous-titre">Un combat au tour par tour contre l'ordinateur.</p>
+
+{{if .Message}}<p class="alerte">{{.Message}}</p>{{end}}
+{{if .EnCours}}
+<p class="bravo">Tu as un combat en cours. <a href="/combat/jeu">Reprendre le combat</a></p>
+{{end}}
+
+<div class="colonnes">
+    <section class="bloc">
+        <h2>Duel 1 contre 1</h2>
+        <form class="form-combat" action="/combat/commencer" method="post">
+            <input type="hidden" name="mode" value="duel">
+            <label>Ton Pokémon
+                <input type="text" name="moi" value="{{.Moi}}" list="noms" placeholder="Nom ou numéro" autocomplete="off" required>
+            </label>
+            <label>Adversaire (vide = au hasard)
+                <input type="text" name="adversaire" value="{{.Adversaire}}" list="noms" placeholder="Au hasard, de force proche" autocomplete="off">
+            </label>
+            {{template "difficulte" .Difficultes}}
+            <button type="submit">Lancer le duel</button>
+            <datalist id="noms">{{range .Noms}}<option value="{{.}}">{{end}}</datalist>
+        </form>
+    </section>
+
+    <section class="bloc">
+        <h2>Combat d'équipe</h2>
+        {{if .Equipe}}
+        <p class="mini-equipe">
+            {{range .Equipe}}<img src="{{.Sprites.Regular}}" alt="{{.Name.Fr}}" title="{{.Name.Fr}}">{{end}}
+        </p>
+        <form class="form-combat" action="/combat/commencer" method="post">
+            <input type="hidden" name="mode" value="equipe">
+            {{template "difficulte" .Difficultes}}
+            <button type="submit">Lancer à {{len .Equipe}} contre {{len .Equipe}}</button>
+        </form>
+        {{else}}
+        <p>Ton équipe est vide.</p>
+        <a class="bouton" href="/equipe">Créer mon équipe</a>
+        {{end}}
+    </section>
+</div>
+
+<div class="colonnes">
+    <section class="bloc">
+        <h2>Ton palmarès</h2>
+        <dl class="infos">
+            <dt>Victoires</dt><dd>{{.Palmares.Gagnes}}</dd>
+            <dt>Défaites</dt><dd>{{.Palmares.Perdus}}</dd>
+            <dt>Série en cours</dt><dd>{{.Palmares.Serie}}</dd>
+            <dt>Meilleure série</dt><dd>{{.Palmares.Record}}</dd>
+        </dl>
+    </section>
+    <section class="bloc">
+        <h2>Les règles</h2>
+        <ul class="talents">
+            <li>Le Pokémon le plus rapide attaque en premier.</li>
+            <li>Une attaque du même type que ton Pokémon fait 50 % de dégâts en plus.</li>
+            <li>Les faiblesses et résistances comptent.</li>
+            <li>Les attaques Feu, Poison et Électrik peuvent brûler, empoisonner ou paralyser.</li>
+            <li>Tu as 2 potions. Boire ou changer de Pokémon prend ton tour.</li>
+        </ul>
+    </section>
+</div>
+
+{{template "pied"}}
+
+{{define "difficulte"}}
+<fieldset class="difficulte">
+    <legend>Difficulté</legend>
+    {{range .}}<label><input type="radio" name="niveau" value="{{.Valeur}}" {{if eq .Valeur "normal"}}checked{{end}}> {{.Nom}}</label>{{end}}
+</fieldset>
+{{end}}
