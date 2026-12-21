@@ -1,0 +1,106 @@
+{{template "entete" "Combat"}}
+
+<div id="combat">
+<h1 class="titre-combat">Combat <small>niveau {{.Combat.Niveau}} · tour {{.Combat.Tour}}</small></h1>
+
+<section class="arene">
+    {{template "combattant" .Lui}}
+    {{template "restants" (index .Combat.Camps 1).Membres}}
+    <div class="sprite adverse" id="sprite-1"><img src="{{.Lui.Pokemon.Sprites.Regular}}" alt="{{.Lui.Pokemon.Name.Fr}} adverse"></div>
+    <div class="sprite allie" id="sprite-0"><img src="{{.Moi.Pokemon.Sprites.Regular}}" alt="{{.Moi.Pokemon.Name.Fr}}"></div>
+    {{template "combattant" .Moi}}
+</section>
+
+{{/* ce qui s'est passé pendant le dernier tour (le JavaScript le rejoue doucement) */}}
+<ol id="dernier-tour" class="dernier-tour" aria-live="polite">
+    {{range .Combat.Dernier}}
+    <li data-effet="{{.Effet}}" data-camp="{{.Camp}}" data-pv="{{.PV}}" data-pvmax="{{.PVMax}}" data-pourcent="{{.Pourcent}}" data-nom="{{.Nom}}" data-image="{{.Image}}">{{.Texte}}</li>
+    {{else}}
+    <li>{{.Lui.Pokemon.Name.Fr}} adverse veut se battre ! Que fait {{.Moi.Pokemon.Name.Fr}} ?</li>
+    {{end}}
+</ol>
+
+{{if .Resultat}}
+<section class="bloc fin-combat">
+    {{if eq .Resultat "gagne"}}<h2 class="gagne">Victoire !</h2>{{end}}
+    {{if eq .Resultat "perdu"}}<h2 class="perdu">Défaite…</h2>{{end}}
+    {{if eq .Resultat "egalite"}}<h2>Égalité</h2>{{end}}
+    <p>{{.Palmares.Gagnes}} victoire{{if gt .Palmares.Gagnes 1}}s{{end}}, {{.Palmares.Perdus}} défaite{{if gt .Palmares.Perdus 1}}s{{end}} · série en cours : {{.Palmares.Serie}}</p>
+    <div class="actions centre">
+        <form action="/combat/revanche" method="post"><button type="submit">Revanche</button></form>
+        <a class="bouton secondaire" href="/combat">Nouveau combat</a>
+    </div>
+</section>
+{{else}}
+<div class="commandes">
+    {{if .Combat.ARemplacer}}
+    <p class="alerte">{{.Moi.Pokemon.Name.Fr}} est KO. Choisis un autre Pokémon.</p>
+    {{else}}
+    <div class="attaques">
+        {{range .Attaques}}
+        <form action="/combat/action" method="post" data-tour>
+            <input type="hidden" name="genre" value="attaque">
+            <input type="hidden" name="numero" value="{{.Numero}}">
+            <button type="submit" class="attaque type-fond-{{slug .Type}}">
+                <strong>{{.Nom}}</strong>
+                <small>{{.Type}} · puissance {{.Puissance}} · {{.Precision}} %{{if .Rapide}} · rapide{{end}}</small>
+                <em>{{.Effet}}</em>
+            </button>
+        </form>
+        {{end}}
+    </div>
+    {{end}}
+
+    {{if gt (len .Banc) 1}}
+    <h2>Changer de Pokémon</h2>
+    <div class="banc">
+        {{range .Banc}}
+        <form action="/combat/action" method="post" data-tour>
+            <input type="hidden" name="genre" value="changer">
+            <input type="hidden" name="numero" value="{{.Numero}}">
+            <button type="submit" class="place-banc" {{if not .Possible}}disabled{{end}}>
+                <img src="{{.Pokemon.Sprites.Regular}}" alt="">
+                <strong>{{.Pokemon.Name.Fr}}</strong>
+                <small>{{if .KO}}KO{{else if .EnJeu}}Au combat{{else}}{{.PV}}/{{.PVMax}} PV{{end}}</small>
+            </button>
+        </form>
+        {{end}}
+    </div>
+    {{end}}
+
+    <div class="actions centre">
+        {{if not .Combat.ARemplacer}}
+        <form action="/combat/action" method="post" data-tour>
+            <input type="hidden" name="genre" value="potion">
+            <button type="submit" class="secondaire" {{if not .Soignable}}disabled{{end}}>Potion ({{.Potions}})</button>
+        </form>
+        {{end}}
+        <form action="/combat/abandonner" method="post"><button type="submit" class="secondaire">Abandonner</button></form>
+    </div>
+</div>
+{{end}}
+
+{{if .Combat.Journal}}
+<details class="bloc">
+    <summary>Tout le combat</summary>
+    <ul class="journal">{{range .Combat.Journal}}<li>{{.}}</li>{{end}}</ul>
+</details>
+{{end}}
+</div>
+
+{{template "pied"}}
+
+{{/* le nom, la barre de PV et le statut d'un combattant */}}
+{{define "combattant"}}
+<div class="fiche-combat">
+    <p><strong class="nom-combat">{{.Pokemon.Name.Fr}}</strong> {{if .Statut}}<span class="statut statut-{{slug .Statut}}">{{.Statut}}</span>{{end}}</p>
+    <div class="barre-stat barre-pv"><span class="remplie {{couleurPV .Pourcent}}" style="width: {{.Pourcent}}%"></span></div>
+    <p class="texte-pv"><span class="pv">{{.PV}}</span> / <span class="pvmax">{{.PVMax}}</span> PV</p>
+    {{template "badges" .Pokemon.Types}}
+</div>
+{{end}}
+
+{{/* une petite boule par Pokémon adverse */}}
+{{define "restants"}}
+{{if gt (len .) 1}}<p class="restants" aria-label="Équipe adverse">{{range .}}<span class="boule {{if .KO}}ko{{end}}"></span>{{end}}</p>{{end}}
+{{end}}
