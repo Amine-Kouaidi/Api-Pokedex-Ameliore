@@ -14,6 +14,8 @@ type PageComparer struct {
 	Noms        []string
 	Comparaison *services.Comparaison
 	Message     string
+	ChanceA     int // chances de gagner un combat, en %
+	ChanceB     int
 }
 
 // Comparer affiche deux Pokémon côte à côte
@@ -39,6 +41,9 @@ func Comparer(w http.ResponseWriter, r *http.Request) {
 		} else {
 			c := services.Comparer(a, b)
 			page.Comparaison = &c
+			// 200 combats simulés pour estimer qui gagnerait
+			page.ChanceA = services.SimulerDuel(a, b, 200)
+			page.ChanceB = 100 - page.ChanceA
 		}
 	}
 	helpers.Render(w, "compare.html", page)
