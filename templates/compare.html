@@ -32,6 +32,17 @@
 <p class="verdict">{{.Verdict}}</p>
 
 <section class="bloc">
+    <h2>Qui gagnerait en combat ?</h2>
+    <div class="chances">
+        <span class="chance-a" style="width: {{$.ChanceA}}%"></span>
+        <span class="chance-b" style="width: {{$.ChanceB}}%"></span>
+    </div>
+    <p class="legende-sexe"><span>{{.A.Name.Fr}} : {{$.ChanceA}} %</span><span>{{.B.Name.Fr}} : {{$.ChanceB}} %</span></p>
+    <p class="discret">Estimation avec 200 combats simulés.</p>
+    <a class="bouton" href="/combat?moi={{.A.ID}}&adversaire={{.B.ID}}">Lancer ce combat</a>
+</section>
+
+<section class="bloc">
     {{range .Lignes}}
     {{/* le total va jusqu'à environ 780, les autres stats jusqu'à 255 */}}
     {{$max := 255}}{{if eq .Nom "Total"}}{{$max = 780}}{{end}}
