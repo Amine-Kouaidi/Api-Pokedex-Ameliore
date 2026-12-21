@@ -348,7 +348,7 @@ func TrouverPokemon(texte string) (models.Pokemon, error) {
 	// un numéro ?
 	numero, err := strconv.Atoi(texte)
 	if err == nil {
-		return GetPokemon(numero)
+		return GetPokemonRapide(numero)
 	}
 
 	liste, err := GetAll()
