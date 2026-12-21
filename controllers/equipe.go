@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -44,26 +45,31 @@ func ecrireEquipe(w http.ResponseWriter, numeros []int) {
 	for _, n := range numeros {
 		morceaux = append(morceaux, strconv.Itoa(n))
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     nomCookie,
-		Value:    strings.Join(morceaux, "-"),
-		Path:     "/",
-		MaxAge:   30 * 24 * 3600,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-	})
+	ecrireCookie(w, nomCookie, strings.Join(morceaux, "-"), trenteJours)
+}
+
+// membresEquipe donne les Pokémon de l'équipe (un numéro inconnu est ignoré)
+func membresEquipe(r *http.Request) ([]models.Pokemon, error) {
+	var membres []models.Pokemon
+	for _, n := range lireEquipe(r) {
+		p, err := services.GetPokemonRapide(n)
+		if errors.Is(err, models.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		membres = append(membres, p)
+	}
+	return membres, nil
 }
 
 // Equipe affiche l'équipe et son analyse
 func Equipe(w http.ResponseWriter, r *http.Request) {
-	var membres []models.Pokemon
-	for _, n := range lireEquipe(r) {
-		p, err := services.GetPokemon(n)
-		if err != nil {
-			Erreur(w, err)
-			return
-		}
-		membres = append(membres, p)
+	membres, err := membresEquipe(r)
+	if err != nil {
+		Erreur(w, err)
+		return
 	}
 
 	options, err := services.GetOptions()
@@ -128,5 +134,28 @@ func EquipeRetirer(w http.ResponseWriter, r *http.Request) {
 // EquipeVider enlève tout le monde
 func EquipeVider(w http.ResponseWriter, r *http.Request) {
 	ecrireEquipe(w, nil)
+	http.Redirect(w, r, "/equipe", http.StatusSeeOther)
+}
+
+// EquipeHasard remplit les places libres avec des Pokémon au hasard
+func EquipeHasard(w http.ResponseWriter, r *http.Request) {
+	equipe := lireEquipe(r)
+	pris := map[int]bool{}
+	for _, n := range equipe {
+		pris[n] = true
+	}
+	// 100 essais au maximum, pour ne jamais tourner sans fin
+	for i := 0; i < 100 && len(equipe) < services.MaxEquipe; i++ {
+		p, err := services.PokemonAleatoire()
+		if err != nil {
+			Erreur(w, err)
+			return
+		}
+		if !pris[p.ID] {
+			pris[p.ID] = true
+			equipe = append(equipe, p.ID)
+		}
+	}
+	ecrireEquipe(w, equipe)
 	http.Redirect(w, r, "/equipe", http.StatusSeeOther)
 }
