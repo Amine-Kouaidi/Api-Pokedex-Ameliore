@@ -1,7 +1,8 @@
-// Petit JavaScript du site : 3 choses seulement
+// Petit JavaScript du site : 4 choses seulement
 // 1. le bouton de thème clair/sombre
 // 2. les suggestions pendant qu'on tape dans la recherche
 // 3. le bouton "version chromatique" sur la fiche
+// 4. les animations des combats
 
 // ----- 1. Thème -----
 var boutonTheme = document.getElementById("theme");
@@ -114,3 +115,75 @@ if (bouton && image) {
         bouton.textContent = chromatique ? "Voir la version normale" : "✨ Voir la version chromatique";
     });
 }
+
+// ----- 4. Combats -----
+// Sans JavaScript, le combat marche quand même (la page se recharge).
+// Avec : on joue le tour sans recharger, et on montre chaque action une par une.
+var tourEnCours = false;
+
+function attendre(ms) {
+    return new Promise(function (suite) { setTimeout(suite, ms); });
+}
+
+// montre une action : le texte, l'animation et la barre de PV
+function montrer(evenement) {
+    var texte = document.getElementById("dernier-tour");
+    var ligne = document.createElement("li");
+    ligne.textContent = evenement.textContent;
+    texte.replaceChildren(ligne);
+
+    var d = evenement.dataset;
+    var sprite = document.getElementById("sprite-" + d.camp);
+    if (!sprite || !d.effet) { return; }
+
+    // la fiche avec les PV : l'adversaire est en premier dans la page
+    var fiche = document.querySelectorAll(".fiche-combat")[d.camp === "1" ? 0 : 1];
+    if (d.effet === "change") {
+        sprite.classList.remove("effet-ko");
+        sprite.querySelector("img").src = d.image;
+        fiche.querySelector(".nom-combat").textContent = d.nom;
+    }
+    fiche.querySelector(".pv").textContent = d.pv;
+    fiche.querySelector(".pvmax").textContent = d.pvmax;
+    var barre = fiche.querySelector(".remplie");
+    barre.style.width = d.pourcent + "%";
+    var couleur = d.pourcent <= 20 ? "faible" : (d.pourcent <= 50 ? "moyen" : "bon");
+    barre.className = "remplie niveau-" + couleur;
+
+    sprite.classList.remove("effet-attaque", "effet-coup", "effet-soin", "effet-change");
+    void sprite.offsetWidth; // oblige le navigateur à relancer l'animation
+    sprite.classList.add("effet-" + d.effet);
+}
+
+async function jouerTour(formulaire) {
+    tourEnCours = true;
+    var donnees = new URLSearchParams(new FormData(formulaire));
+    document.querySelectorAll("#combat button").forEach(function (b) { b.disabled = true; });
+
+    try {
+        var reponse = await fetch(formulaire.action, { method: "POST", body: donnees });
+        var html = await reponse.text();
+        var page = new DOMParser().parseFromString(html, "text/html");
+        var nouveau = page.getElementById("combat");
+        if (!nouveau) { window.location = reponse.url; return; }
+
+        var evenements = nouveau.querySelectorAll("#dernier-tour li");
+        for (var i = 0; i < evenements.length; i++) {
+            montrer(evenements[i]);
+            await attendre(evenements[i].dataset.effet === "attaque" ? 700 : 1000);
+        }
+        document.getElementById("combat").replaceWith(nouveau);
+        // on remet le clavier au bon endroit
+        var premier = nouveau.querySelector(".commandes button:not(:disabled), .fin-combat button");
+        if (premier) { premier.focus({ preventScroll: true }); }
+    } catch (e) {
+        window.location = "/combat/jeu"; // en cas de problème, on recharge
+    }
+    tourEnCours = false;
+}
+
+document.addEventListener("submit", function (e) {
+    if (!e.target.matches("form[data-tour]")) { return; }
+    e.preventDefault();
+    if (!tourEnCours) { jouerTour(e.target); }
+});
