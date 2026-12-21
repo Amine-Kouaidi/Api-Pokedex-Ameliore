@@ -30,9 +30,11 @@
     <button type="submit">+ Ajouter</button>
     <datalist id="noms">{{range .Noms}}<option value="{{.}}">{{end}}</datalist>
 </form>
+<form class="espace" action="/equipe/hasard" method="post"><button type="submit" class="secondaire">Compléter au hasard</button></form>
 {{end}}
 
 {{if .Bilan.Membres}}
+<p><a class="bouton" href="/combat">Combattre avec cette équipe</a></p>
 <div class="colonnes">
     <section class="bloc">
         <h2>Stats moyennes</h2>
